@@ -318,14 +318,29 @@ def slice_expand_and_flatten(token_tensor, B, S):
     Returns:
         torch.Tensor: Processed tokens with shape (B*S, X, C)
     """
+    """
+    处理专用token（形状是 (1, 2, X, C)），用于多帧图像处理：
+    1) 第 0 号位置的token → 只给**第一帧**用
+    2) 第 1 号位置的token → 给**剩下所有帧**用
+    3) 把它们扩展到批次维度 B
+    4) 拼接成形状 (B, S, X, C)
+       每一段序列都是：1个第一帧token + (S-1)个其他帧token
+    5) 最后展平成 (B*S, X, C) 方便后续计算
 
+    返回：
+        torch.Tensor: 处理好的token，形状 (B*S, X, C)
+    """
     # Slice out the "query" tokens => shape (1, 1, ...)
+    # 取出“查询/第一帧”专用token → 形状变成 (1, 1, ...)
     query = token_tensor[:, 0:1, ...].expand(B, 1, *token_tensor.shape[2:])
     # Slice out the "other" tokens => shape (1, S-1, ...)
+    # 取出“其他帧”共用token → 形状变成 (1, S-1, ...)
     others = token_tensor[:, 1:, ...].expand(B, S - 1, *token_tensor.shape[2:])
     # Concatenate => shape (B, S, ...)
+    # 拼接起来 → 形状 (B, S, ...)
     combined = torch.cat([query, others], dim=1)
 
     # Finally flatten => shape (B*S, ...)
+    # 最后展平 → 形状 (B*S, ...)
     combined = combined.view(B * S, *combined.shape[2:])
     return combined
